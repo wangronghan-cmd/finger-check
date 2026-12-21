@@ -45,6 +45,7 @@ const IMAGES = {"q01": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDA
 const QUESTIONS = [["q01"], ["q02"], ["q03"], ["q04"], ["q05"], ["q06"], ["q07"], ["q08"], ["q09"], ["q10"], ["q11"], ["q12"], ["q13"], ["q14"], ["q15"], ["q16"], ["q17"], ["q18"], ["q19"], ["q20"]];
 const EXAMPLES = [{"id": "ex1", "cls": "not yet"}, {"id": "ex2", "cls": "not yet"}, {"id": "ex3", "cls": "bent enough"}, {"id": "ex4", "cls": "bent enough"}];
 const PRACTICE = [{"id": "pr2", "cls": "not yet"}, {"id": "pr4", "cls": "bent enough"}, {"id": "pr3", "cls": "bent enough"}, {"id": "pr1", "cls": "not yet"}];
+const KEY = "NNNNENEENEEEENNEENNE";  // right answer per question (E = bent enough, N = not yet), shown only as a score at the end
 const SHOW_MS = 3000, READY_MS = 800;
 const app = document.getElementById("app");
 const log = [];
@@ -80,7 +81,7 @@ function start() {
     ${DEF}
     <figure style="margin:18px 0"><img src="${IMAGES["showcase"]}" alt="One bend of the finger from straight to bent: the film goes from green to blue" style="width:100%;max-width:1100px;display:block">
       <figcaption class="muted" style="margin-top:6px">One bend of the finger, from above (top row) and from the side (bottom row), with the PIP angle and the film colour.</figcaption></figure>
-    <p>You answer 4 photos per page: a short practice, then Part 1 (20 photos in black and white, 5 pages) and Part 2 (the same 20 photos in colour, 5 pages).
+    <p>You answer 4 photos per page: Part 1 (20 photos in black and white, 5 pages), then Part 2 (the same 20 photos in colour, 5 pages).
     It takes about 5 minutes. Please do it on a computer, with the window large.
     The small grey balls on the hand are motion capture markers; please ignore them.</p>
     <p class="muted">Please take part only if you have read the information sheet and signed the consent form.</p>
@@ -92,11 +93,11 @@ function start() {
       <option>Other health field</option>
       <option>None of these</option>
     </select>
-    <p><button id="go" disabled>Start practice</button></p>`;
+    <p><button id="go" disabled>Start</button></p>`;
   const bg = document.getElementById("bg"), go = document.getElementById("go");
   const check = () => go.disabled = !bg.value;
   bg.onchange = check;
-  go.onclick = () => { who = { code: "R" + Math.random().toString(36).slice(2, 7).toUpperCase(), background: bg.value, started: new Date().toISOString(), user_agent: navigator.userAgent, screen: screen.width + "x" + screen.height }; practice(); };
+  go.onclick = () => { who = { code: "R" + Math.random().toString(36).slice(2, 7).toUpperCase(), background: bg.value, started: new Date().toISOString(), user_agent: navigator.userAgent, screen: screen.width + "x" + screen.height }; part = 1; order = shuffle(QUESTIONS.map((_, i) => i)); qi = 0; question(); };
 }
 
 const PER = 4;  // photos per page
@@ -165,10 +166,12 @@ function question() {
   };
 }
 
+function score(p) { return log.filter(x => x.part === p && (x.answer === "bent enough" ? "E" : "N") === KEY[x.question - 1]).length; }
 function end() {
   const code = answerCode();
   window.scrollTo(0, 0); app.innerHTML = `
     <h1>Thank you</h1>
+    <p>Your score: <b>${score("black and white")} of ${QUESTIONS.length}</b> in black and white, <b>${score("colour")} of ${QUESTIONS.length}</b> in colour.</p>
     <p>Please copy the answer code below and send it to the researcher who gave you this link (by email or message). The code holds your answers only.</p>
     <textarea id="code" rows="4" readonly></textarea>
     <p><button id="cp">Copy the code</button> <span class="muted" id="cpmsg"></span></p>`;
