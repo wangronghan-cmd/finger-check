@@ -64,7 +64,7 @@ for (const set of [[0, NV], [NV, N1]]) for (const c of ["E", "N"]) {
 
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function save() { try { localStorage.setItem("finger_check_" + (who.code || "x"), JSON.stringify({ who, log })); } catch (e) {} }
-const BG = ["Physiotherapy or occupational therapy", "Biomechanics or sport science", "Other health field", "None of these"];
+const BG = ["Physiotherapy or occupational therapy", "Biomechanics or sport science", "Other health field", "Other field", "Design (product, fashion, textile, interaction)", "HCI, computer science or engineering", "Prefer not to say"];
 function answerCode() {
   // FC1 ; code ; background 1-4 ; per part: shown order (question letters A-T) and answers (E = bent enough, N = not yet), in shown order
   const L = "ABCDEFGHIJKLMNOPQRSTUVWXYZab", parts = [];  // A-T = the 20 motion capture photos, U-b = the 8 other hands
@@ -108,7 +108,10 @@ function start() {
       <option>Physiotherapy or occupational therapy</option>
       <option>Biomechanics or sport science</option>
       <option>Other health field</option>
-      <option>None of these</option>
+      <option>Design (product, fashion, textile, interaction)</option>
+      <option>HCI, computer science or engineering</option>
+      <option>Other field</option>
+      <option>Prefer not to say</option>
     </select>
     <p><button id="go" disabled>Start</button></p>`;
   const bg = document.getElementById("bg"), go = document.getElementById("go");
