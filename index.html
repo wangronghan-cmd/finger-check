@@ -15,6 +15,11 @@
   button:disabled { background: #b9bec4; border-color: #b9bec4; cursor: default; }
   .row { display: grid; grid-template-columns: minmax(0, min(900px, 116vh)); justify-content: center; gap: 14px; margin: 18px 0; }
   .cell { text-align: center; }
+  .pg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; margin: 14px 0; }
+  @media (max-width: 760px) { .pg { grid-template-columns: minmax(0, 1fr); } }
+  .pg .frame { aspect-ratio: 968 / 480; padding: 0; }
+  .two { display: flex; gap: 8px; margin-top: 6px; } .two .opt { margin: 0; flex: 1; padding: 8px 6px; }
+  .fb { margin: 6px 0 0; min-height: 1.3em; } .end { text-align: right; }
   .frame { box-sizing: border-box; position: relative; color: #555; font-size: 18px; text-align: center; padding: 0 20px; width: 100%; aspect-ratio: 968 / 480; background: #d9dcdf; display: flex; align-items: center; justify-content: center; }
   .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .grey img { filter: grayscale(100%); }
@@ -75,8 +80,8 @@ function start() {
     ${DEF}
     <figure style="margin:18px 0"><img src="${IMAGES["showcase"]}" alt="One bend of the finger from straight to bent: the film goes from green to blue" style="width:100%;max-width:1100px;display:block">
       <figcaption class="muted" style="margin-top:6px">One bend of the finger, from above (top row) and from the side (bottom row), with the PIP angle and the film colour.</figcaption></figure>
-    <p>Each photo is shown for 3 seconds only, then you answer. There are two parts of 20 photos, first in black and white, then in colour.
-    Before each part you see examples and practise with 4 photos. It takes about 6 minutes. Please do it in one go, on a computer, with the window large.
+    <p>You answer 4 photos per page: a short practice, then Part 1 (20 photos in black and white, 5 pages) and Part 2 (the same 20 photos in colour, 5 pages).
+    It takes about 5 minutes. Please do it on a computer, with the window large.
     The small grey balls on the hand are motion capture markers; please ignore them.</p>
     <p class="muted">Please take part only if you have read the information sheet and signed the consent form.</p>
         <label for="bg">Your background</label>
@@ -87,85 +92,77 @@ function start() {
       <option>Other health field</option>
       <option>None of these</option>
     </select>
-    <p><button id="go" disabled>Continue</button></p>`;
+    <p><button id="go" disabled>Start practice</button></p>`;
   const bg = document.getElementById("bg"), go = document.getElementById("go");
   const check = () => go.disabled = !bg.value;
   bg.onchange = check;
-  go.onclick = () => { who = { code: "R" + Math.random().toString(36).slice(2, 7).toUpperCase(), background: bg.value, started: new Date().toISOString(), user_agent: navigator.userAgent, screen: screen.width + "x" + screen.height }; intro(1); };
+  go.onclick = () => { who = { code: "R" + Math.random().toString(36).slice(2, 7).toUpperCase(), background: bg.value, started: new Date().toISOString(), user_agent: navigator.userAgent, screen: screen.width + "x" + screen.height }; practice(); };
+}
+
+const PER = 4;  // photos per page
+function grid(ids, grey, withFb) {
+  return `<div class="pg ${grey ? "grey" : ""}">${ids.map((id, i) => `
+    <div class="cell"><div class="frame"><img src="${IMAGES[id]}" alt=""></div>
+      <div class="two" id="a${i}"><button class="opt" data-v="bent enough">Bent enough</button><button class="opt" data-v="not yet">Not yet</button></div>
+      ${withFb ? `<p class="fb" id="fb${i}"></p>` : ""}</div>`).join("")}</div>`;
+}
+function bind(n, onAll) {
+  const ans = {};
+  for (let i = 0; i < n; i++) document.querySelectorAll("#a" + i + " .opt").forEach(b => b.onclick = () => {
+    document.querySelectorAll("#a" + i + " .opt").forEach(x => x.classList.remove("on")); b.classList.add("on");
+    ans[i] = b.dataset.v; onAll(ans, Object.keys(ans).length === n);
+  });
+}
+
+function practice() {
+  part = 1; const ids = PRACTICE.map(e => e.id);
+  window.scrollTo(0, 0); app.innerHTML = `
+    <h1>Practice (4 photos)</h1>
+    <p>Answer each photo, then press <b>Check</b> to see the right answers. This part is not scored.</p>
+    ${grid(ids, true, true)}
+    <p class="end"><button id="next" disabled>Check</button></p>`;
+  const n = document.getElementById("next"); let checked = false;
+  bind(ids.length, (ans, all) => { n.disabled = !all; });
+  n.onclick = () => {
+    if (!checked) {
+      checked = true; n.textContent = "Start part 1";
+      PRACTICE.forEach((e, i) => {
+        const right = document.querySelector("#a" + i + " .on").dataset.v === e.cls;
+        document.getElementById("fb" + i).innerHTML = (right ? `<span class="ok">Right</span>` : `<span class="no">Not quite</span>`) + `: ${e.cls === "bent enough" ? "bent enough" : "not yet"}`;
+      });
+      return;
+    }
+    order = shuffle(QUESTIONS.map((_, i) => i)); qi = 0; question();
+  };
 }
 
 function intro(p) {
-  part = p; const grey = p === 1;
+  part = p;
   window.scrollTo(0, 0); app.innerHTML = `
-    <h1>Part ${p} of 2: ${grey ? "black and white" : "colour"}</h1>
-    ${DEF}
-    ${grey ? `<p>In this part the photos are in black and white, so look at the shape of the finger. Four examples:</p>`
-           : `<p>Now the photos are in colour. The film on the sleeve changes from <b>green</b> to <b>blue</b> when the PIP joint is bent enough. The same four examples in colour:</p>`}
-    <div class="demo ${grey ? "grey" : ""}">${EXAMPLES.map(e => `
-      <div><div class="frame"><img src="${IMAGES[e.id]}" alt=""></div><p>${e.cls === "bent enough" ? "Bent enough" : "Not yet"}</p></div>`).join("")}
-    </div>
-    <p>First you practise with ${PRACTICE.length} photos and are told the right answer after each. Then the ${QUESTIONS.length} photos of the test follow, without feedback.
-    ${grey ? "" : "They are the same photos as in Part 1, in a different order."}</p>
-    <p><button id="go">Start practice</button></p>`;
-  document.getElementById("go").onclick = () => { order = []; qi = 0; practice(0); };
-}
-
-function practice(k) {
-  const e = PRACTICE[k], grey = part === 1;
-  window.scrollTo(0, 0); app.innerHTML = `
-    <div class="bar"><h1>Practice ${k + 1} of ${PRACTICE.length}</h1><span class="muted" id="msg">Get ready</span></div>
-    <div class="row ${grey ? "grey" : ""}"><div class="cell"><div class="frame" id="f0">Get ready: the photo appears in a moment, for 3 seconds</div>
-      <div class="hidden" id="a0"><button class="opt" data-v="bent enough">Bent enough</button><button class="opt" data-v="not yet">Not yet</button></div>
-      <p id="fb"></p></div></div>
-    <p style="text-align:right"><button id="next" class="hidden">Next</button></p>`;
-  setTimeout(() => {
-    document.getElementById("f0").innerHTML = `<img src="${IMAGES[e.id]}" alt="">`; document.getElementById("msg").textContent = "";
-    setTimeout(() => {
-      document.getElementById("f0").textContent = "The photo was shown for 3 seconds and is now hidden. Please answer below.";
-      document.getElementById("a0").classList.remove("hidden"); document.getElementById("msg").textContent = "Your answer";
-      document.querySelectorAll("#a0 .opt").forEach(b => b.onclick = () => {
-        if (!document.getElementById("next").classList.contains("hidden")) return;
-        b.classList.add("on"); document.getElementById("f0").innerHTML = `<img src="${IMAGES[e.id]}" alt="">`;
-        const right = b.dataset.v === e.cls, word = e.cls === "bent enough" ? "bent enough" : "not yet bent enough";
-        document.getElementById("fb").innerHTML = right ? `<span class="ok">Right.</span> This finger is ${word}.` : `<span class="no">Not quite.</span> This finger is ${word}.`;
-        const n = document.getElementById("next"); n.classList.remove("hidden");
-        n.textContent = k + 1 < PRACTICE.length ? "Next" : `Start part ${part}`;
-        n.onclick = () => { if (k + 1 < PRACTICE.length) practice(k + 1); else { order = shuffle(QUESTIONS.map((_, i) => i)); qi = 0; question(); } };
-      });
-    }, SHOW_MS);
-  }, READY_MS);
+    <h1>Part 2 of 2: colour</h1>
+    <p>Well done, Part 1 is finished. Now you see the same ${QUESTIONS.length} photos again, in colour and in a different order.
+    Remember: the film is <span style="color:#1f7a3a;font-weight:600">green</span> below about 60° and turns
+    <span style="color:#1d5fb8;font-weight:600">blue</span> at about 60° or more.</p>
+    <p><button id="go">Start part 2</button></p>`;
+  document.getElementById("go").onclick = () => { order = shuffle(QUESTIONS.map((_, i) => i)); qi = 0; question(); };
 }
 
 function question() {
-  const q = order[qi], ids = QUESTIONS[q], grey = part === 1, ans = {};
+  const grey = part === 1, qs = order.slice(qi, qi + PER), ids = qs.map(q => QUESTIONS[q][0]);
+  const pages = Math.ceil(QUESTIONS.length / PER), pg = qi / PER + 1;
   window.scrollTo(0, 0); app.innerHTML = `
-    <div class="bar"><h1>Part ${part}, question ${qi + 1} of 20</h1><span class="muted" id="msg">Get ready</span></div>
-    <div class="row ${grey ? "grey" : ""}">${ids.map((id, i) => `
-      <div class="cell"><div class="frame" id="f${i}">Get ready: the photo appears in a moment, for 3 seconds</div><div class="pos">${ids.length > 1 ? "ABCD"[i] : ""}</div>
-        <div class="hidden ans" id="a${i}"><button class="opt" data-v="bent enough">Bent enough</button><button class="opt" data-v="not yet">Not yet</button></div></div>`).join("")}
-    </div>
-    <p style="text-align:right"><button id="next" class="hidden" disabled>Next</button></p>`;
-  setTimeout(() => {
-    ids.forEach((id, i) => document.getElementById("f" + i).innerHTML = `<img src="${IMAGES[id]}" alt="">`);
-    document.getElementById("msg").textContent = ""; shownAt = performance.now();
-    setTimeout(() => {
-      ids.forEach((id, i) => { document.getElementById("f" + i).textContent = "The photo was shown for 3 seconds and is now hidden. Please answer below."; document.getElementById("a" + i).classList.remove("hidden"); });
-      hiddenAt = performance.now(); document.getElementById("msg").textContent = ids.length > 1 ? "Answer for every finger" : "Your answer";
-      const next = document.getElementById("next"); next.classList.remove("hidden");
-      ids.forEach((id, i) => document.querySelectorAll("#a" + i + " .opt").forEach(b => b.onclick = () => {
-        document.querySelectorAll("#a" + i + " .opt").forEach(x => x.classList.remove("on")); b.classList.add("on");
-        ans[i] = { answer: b.dataset.v, rt_ms: Math.round(performance.now() - hiddenAt) };
-        next.disabled = Object.keys(ans).length < ids.length;
-      }));
-      next.onclick = () => {
-        ids.forEach((id, i) => log.push({ observer: who.code, background: who.background, part: part === 1 ? "black and white" : "colour",
-          shown_as: qi + 1, question: q + 1, position: "ABCD"[i], image_id: id, answer: ans[i].answer, rt_ms_after_hide: ans[i].rt_ms,
-          shown_ms: Math.round(hiddenAt - shownAt), time: new Date().toISOString() }));
-        save(); qi++;
-        if (qi < QUESTIONS.length) question(); else if (part === 1) intro(2); else end();
-      };
-    }, SHOW_MS);
-  }, READY_MS);
+    <div class="bar"><h1>Part ${part}${grey ? " (black and white)" : " (colour)"}, page ${pg} of ${pages}</h1></div>
+    ${grid(ids, grey, false)}
+    <p class="end"><button id="next" disabled>${pg < pages ? "Next page" : part === 1 ? "Finish part 1" : "Finish"}</button></p>`;
+  const t0 = performance.now(), n = document.getElementById("next"); let A = {};
+  bind(ids.length, (ans, all) => { A = ans; n.disabled = !all; });
+  n.onclick = () => {
+    const ms = Math.round(performance.now() - t0);
+    qs.forEach((q, i) => log.push({ observer: who.code, background: who.background, part: grey ? "black and white" : "colour",
+      shown_as: qi + i + 1, question: q + 1, position: "", image_id: ids[i], answer: A[i], rt_ms_after_hide: "", shown_ms: ms, time: new Date().toISOString() }));
+    save(); qi += qs.length;
+    if (qi < QUESTIONS.length) question(); else if (part === 1) intro(2); else end();
+  };
 }
 
 function end() {
