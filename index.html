@@ -61,7 +61,10 @@ function answerCode() {
     const r = log.filter(x => x.part === p).sort((a, b) => a.shown_as - b.shown_as);
     parts.push(r.map(x => L[x.question - 1]).join("") + ":" + r.map(x => x.answer === "bent enough" ? "E" : "N").join(""));
   }
-  return ["FC1", who.code.replace(/[;:]/g, "_"), BG.indexOf(who.background) + 1, parts[0], parts[1]].join(";");
+  // 6th field: seconds spent per page, Part 1 pages then Part 2 pages
+  const secs = [];
+  for (const p of ["black and white", "colour"]) { const seen = new Set(); log.filter(x => x.part === p).forEach(x => { const k = Math.floor((x.shown_as - 1) / PER); if (!seen.has(k)) { seen.add(k); secs.push(Math.round(x.shown_ms / 100) / 10); } }); }
+  return ["FC1", who.code.replace(/[;:]/g, "_"), BG.indexOf(who.background) + 1, parts[0], parts[1], secs.join(",")].join(";");
 }
 
 const DEF = `<div class="box"><p><b>What to judge:</b> only the <b>PIP joint</b> of the index finger (the middle finger joint, under the sleeve). Ignore the other joints and the rest of the hand.</p>
@@ -167,15 +170,24 @@ function question() {
 }
 
 function score(p) { return log.filter(x => x.part === p && (x.answer === "bent enough" ? "E" : "N") === KEY[x.question - 1]).length; }
+const FORM = "https://docs.google.com/forms/d/e/1FAIpQLSfcblKhEudfwg2V0YeD6aOKivwyLl5jxQ6tkKs2i36DxdFJHQ/formResponse", FIELD = "entry.2061185127";
+function send(code) {
+  const f = new FormData(); f.append(FIELD, code);
+  return fetch(FORM, { method: "POST", mode: "no-cors", body: f });
+}
 function end() {
   const code = answerCode();
   window.scrollTo(0, 0); app.innerHTML = `
     <h1>Thank you</h1>
     <p>Your score: <b>${score("black and white")} of ${QUESTIONS.length}</b> in black and white, <b>${score("colour")} of ${QUESTIONS.length}</b> in colour.</p>
-    <p>Please copy the answer code below and send it to the researcher who gave you this link (by email or message). The code holds your answers only.</p>
+    <p id="sent">Sending your answers…</p>
+    <p class="muted">Backup: if the line above does not say "sent", please copy the code below and send it to the researcher who gave you this link.</p>
     <textarea id="code" rows="4" readonly></textarea>
     <p><button id="cp">Copy the code</button> <span class="muted" id="cpmsg"></span></p>`;
   const t = document.getElementById("code"); t.value = code; t.onclick = () => t.select();
+  const st = document.getElementById("sent");
+  send(code).then(() => { st.innerHTML = "<b>Your answers have been sent. Thank you, you can close this page.</b>"; },
+                  () => { st.innerHTML = "<b>Sending did not work.</b> Please copy the code below and send it to the researcher."; });
   document.getElementById("cp").onclick = () => {
     t.select();
     try { navigator.clipboard.writeText(code).then(() => document.getElementById("cpmsg").textContent = "Copied", () => document.getElementById("cpmsg").textContent = "Please select the text and copy it"); }
