@@ -13,9 +13,9 @@
   input, select { font-size: 16px; padding: 7px 9px; width: 320px; max-width: 100%; }
   button { font-size: 17px; padding: 10px 22px; border: 1px solid #1d2a36; background: #1d2a36; color: #fff; border-radius: 4px; cursor: pointer; }
   button:disabled { background: #b9bec4; border-color: #b9bec4; cursor: default; }
-  .row { display: grid; grid-template-columns: minmax(0, 900px); justify-content: center; gap: 14px; margin: 18px 0; }
+  .row { display: grid; grid-template-columns: minmax(0, min(900px, 116vh)); justify-content: center; gap: 14px; margin: 18px 0; }
   .cell { text-align: center; }
-  .frame { width: 100%; aspect-ratio: 968 / 480; background: #d9dcdf; display: flex; align-items: center; justify-content: center; }
+  .frame { box-sizing: border-box; position: relative; color: #555; font-size: 18px; text-align: center; padding: 0 20px; width: 100%; aspect-ratio: 968 / 480; background: #d9dcdf; display: flex; align-items: center; justify-content: center; }
   .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .grey img { filter: grayscale(100%); }
   .pos { font-size: 22px; font-weight: 600; margin: 8px 0; }
@@ -67,7 +67,7 @@ const DEF = `<div class="box"><p><b>What to judge:</b> only the <b>PIP joint</b>
   <p><span class="ok">Bent enough</span> = the PIP joint is bent past the target (the photos in this group are at about 70° to 90°).<br>
   <span class="no">Not yet</span> = the PIP joint is below the target (the photos in this group are at about 20° to 40°).</p></div>`;
 function start() {
-  app.innerHTML = `
+  window.scrollTo(0, 0); app.innerHTML = `
     <h1>Finger check</h1>
     <p>Thank you for taking part. Imagine a hand exercise in which a person bends the <b>PIP joint of the index finger</b> (the middle finger joint) to a target.
     A soft sleeve with a coloured film sits over that joint. Each photo shows one moment from two cameras: from above (left) and from the side (right). For each photo, say
@@ -96,7 +96,7 @@ function start() {
 
 function intro(p) {
   part = p; const grey = p === 1;
-  app.innerHTML = `
+  window.scrollTo(0, 0); app.innerHTML = `
     <h1>Part ${p} of 2: ${grey ? "black and white" : "colour"}</h1>
     ${DEF}
     ${grey ? `<p>In this part the photos are in black and white, so look at the shape of the finger. Four examples:</p>`
@@ -112,15 +112,16 @@ function intro(p) {
 
 function practice(k) {
   const e = PRACTICE[k], grey = part === 1;
-  app.innerHTML = `
+  window.scrollTo(0, 0); app.innerHTML = `
     <div class="bar"><h1>Practice ${k + 1} of ${PRACTICE.length}</h1><span class="muted" id="msg">Get ready</span></div>
-    <div class="row ${grey ? "grey" : ""}"><div class="cell"><div class="frame" id="f0"></div>
+    <div class="row ${grey ? "grey" : ""}"><div class="cell"><div class="frame" id="f0">Get ready: the photo appears in a moment, for 3 seconds</div>
       <div class="hidden" id="a0"><button class="opt" data-v="bent enough">Bent enough</button><button class="opt" data-v="not yet">Not yet</button></div>
       <p id="fb"></p></div></div>
     <p style="text-align:right"><button id="next" class="hidden">Next</button></p>`;
   setTimeout(() => {
     document.getElementById("f0").innerHTML = `<img src="${IMAGES[e.id]}" alt="">`; document.getElementById("msg").textContent = "";
     setTimeout(() => {
+      document.getElementById("f0").textContent = "The photo was shown for 3 seconds and is now hidden. Please answer below.";
       document.getElementById("a0").classList.remove("hidden"); document.getElementById("msg").textContent = "Your answer";
       document.querySelectorAll("#a0 .opt").forEach(b => b.onclick = () => {
         if (!document.getElementById("next").classList.contains("hidden")) return;
@@ -137,10 +138,10 @@ function practice(k) {
 
 function question() {
   const q = order[qi], ids = QUESTIONS[q], grey = part === 1, ans = {};
-  app.innerHTML = `
+  window.scrollTo(0, 0); app.innerHTML = `
     <div class="bar"><h1>Part ${part}, question ${qi + 1} of 20</h1><span class="muted" id="msg">Get ready</span></div>
     <div class="row ${grey ? "grey" : ""}">${ids.map((id, i) => `
-      <div class="cell"><div class="frame" id="f${i}"></div><div class="pos">${ids.length > 1 ? "ABCD"[i] : ""}</div>
+      <div class="cell"><div class="frame" id="f${i}">Get ready: the photo appears in a moment, for 3 seconds</div><div class="pos">${ids.length > 1 ? "ABCD"[i] : ""}</div>
         <div class="hidden ans" id="a${i}"><button class="opt" data-v="bent enough">Bent enough</button><button class="opt" data-v="not yet">Not yet</button></div></div>`).join("")}
     </div>
     <p style="text-align:right"><button id="next" class="hidden" disabled>Next</button></p>`;
@@ -148,7 +149,7 @@ function question() {
     ids.forEach((id, i) => document.getElementById("f" + i).innerHTML = `<img src="${IMAGES[id]}" alt="">`);
     document.getElementById("msg").textContent = ""; shownAt = performance.now();
     setTimeout(() => {
-      ids.forEach((id, i) => { document.getElementById("f" + i).innerHTML = ""; document.getElementById("a" + i).classList.remove("hidden"); });
+      ids.forEach((id, i) => { document.getElementById("f" + i).textContent = "The photo was shown for 3 seconds and is now hidden. Please answer below."; document.getElementById("a" + i).classList.remove("hidden"); });
       hiddenAt = performance.now(); document.getElementById("msg").textContent = ids.length > 1 ? "Answer for every finger" : "Your answer";
       const next = document.getElementById("next"); next.classList.remove("hidden");
       ids.forEach((id, i) => document.querySelectorAll("#a" + i + " .opt").forEach(b => b.onclick = () => {
@@ -169,7 +170,7 @@ function question() {
 
 function end() {
   const code = answerCode();
-  app.innerHTML = `
+  window.scrollTo(0, 0); app.innerHTML = `
     <h1>Thank you</h1>
     <p>Please copy the answer code below and send it to the researcher who gave you this link (by email or message). The code holds your answers only.</p>
     <textarea id="code" rows="4" readonly></textarea>
