@@ -52,7 +52,9 @@ const EXTRA = [["x01", "N", "P5S1"], ["x02", "N", "Pilot3"], ["x03", "N", "Pilot
 const NV = QUESTIONS.length, N1 = NV + EXTRA.length;
 function keyAt(q) { return q < NV ? KEY[q] : EXTRA[q - NV][1]; }
 function imgAt(q) { return q < NV ? QUESTIONS[q][0] : EXTRA[q - NV][0]; }
-function nNow() { return part === 1 ? N1 : NV; }
+const FIRST = "colour";  // FC4: colour part first
+function isBW(p) { return (p === 1) === (FIRST === "bw"); }
+function nNow() { return isBW(part) ? N1 : NV; }
 // answer code letters, fixed so older codes still read: A-T = q01-q20, U-b = Pilot 5 x01-x08, c-n = q21-q32 (near the target)
 // version 2 (FC2): A-L = q01-q12 (Vicon, near 60 deg), M-T = x01-x08 (Pilot 5, Part 1 only)
 const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -88,7 +90,7 @@ function answerCode() {
   const views = [...Array(N1).keys()].map(i => VIEW[i].toUpperCase()).join("");  // in letter order A, B, C ...
   // 8th field: what they mainly looked at in Part 2 (C = colour, S = shape, B = both, U = not sure); 9th: hardest photos, own words
   const clean = t => (t || "").replace(/[;\r\n\t]+/g, " ").trim();
-  return ["FC3", who.code.replace(/[;:]/g, "_"), BG.indexOf(who.background) + 1, parts[0], parts[1], secs.join(","), views, who.look || "", clean(who.hard)].join(";");
+  return ["FC4", who.code.replace(/[;:]/g, "_"), BG.indexOf(who.background) + 1, parts[0], parts[1], secs.join(","), views, who.look || "", clean(who.hard), FIRST === "colour" ? "C" : "B"].join(";");
 }
 
 const KEYS = `<div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 4px">
@@ -104,7 +106,7 @@ const DEF = `<div class="box"><p><b>What to judge:</b> only the <b>PIP joint</b>
   That angle is the target here.</p>
   <p><b>The colour:</b> the film is <span style="color:#1f7a3a;font-weight:600">green</span> when the finger is straight and turns blue as the PIP joint bends.
   Only an <span style="color:#1d5fb8;font-weight:600">all blue</span> film means about 60° or more (bent enough). If you still see green, even half green and half blue, it is not yet.
-  In Part 1 the photos are black and white, so you can only use the shape; in Part 2 you can also use the colour.</p>
+  In Part 1 the photos are in colour, so you can use the colour; in Part 2 they are black and white, so you can only use the shape.</p>
   ${KEYS}
   <p><span class="ok">Bent enough</span> = the PIP joint is at the target or past it (about 60° or more).<br>
   <span class="no">Not yet</span> = the PIP joint is below the target (less than about 60°).<br>
@@ -113,13 +115,12 @@ function start() {
   window.scrollTo(0, 0); app.innerHTML = `
     <h1>Finger check</h1>
     <p>Thank you for taking part. Imagine a hand exercise in which a person bends the <b>PIP joint of the index finger</b> (the middle finger joint) to a target.
-    A soft sleeve with a coloured film sits over that joint. In Part 1 the photos are in black and white, taken from different angles (from above, from the side, at a slant or from the front), as you might see a hand in real life.
-    In Part 2 you see only the view from above, in colour. For each photo, say
+    A soft sleeve with a coloured film sits over that joint. In Part 1 you see the photos in colour, only from above. In Part 2 the photos are in black and white, taken from different angles (from above, from the side, at a slant or from the front), as you might see a hand in real life. For each photo, say
     whether the PIP joint is <b>bent enough</b> (target reached) or <b>not yet</b>.</p>
     ${DEF}
     <figure style="margin:18px 0"><img src="${IMAGES["showcase"]}" alt="One bend of the finger from straight to bent: the film goes from green to blue" style="width:100%;max-width:1100px;display:block">
       <figcaption class="muted" style="margin-top:6px">One bend of the finger, from above (top row) and from the side (bottom row), with the PIP angle and the film colour.</figcaption></figure>
-    <p>You answer 4 photos per page: Part 1 (20 photos in black and white, 5 pages), then Part 2 (12 of these moments in colour, all from above, 3 pages), then two short questions.
+    <p>You answer 4 photos per page: Part 1 (12 photos in colour, all from above, 3 pages), then Part 2 (20 photos in black and white, 5 pages), then two short questions.
     It takes about 5 minutes. Please do it on a computer, with the window large.
     The small grey balls on the hand are motion capture markers; please ignore them.</p>
     <p class="muted">Please take part only if you have read the information sheet and signed the consent form.</p>
@@ -139,7 +140,7 @@ function start() {
   const bg = document.getElementById("bg"), go = document.getElementById("go");
   const check = () => go.disabled = !bg.value;
   bg.onchange = check;
-  go.onclick = () => { who = { code: "R" + Math.random().toString(36).slice(2, 7).toUpperCase(), background: bg.value, started: new Date().toISOString(), user_agent: navigator.userAgent, screen: screen.width + "x" + screen.height }; part = 1; order = spread([...Array(N1).keys()]); qi = 0; question(); };
+  go.onclick = () => { who = { code: "R" + Math.random().toString(36).slice(2, 7).toUpperCase(), background: bg.value, started: new Date().toISOString(), user_agent: navigator.userAgent, screen: screen.width + "x" + screen.height }; part = 1; order = spread([...Array(nNow()).keys()]); qi = 0; question(); };
 }
 
 const PER = 4;  // photos per page
@@ -182,17 +183,15 @@ function practice() {
 function intro(p) {
   part = p;
   window.scrollTo(0, 0); app.innerHTML = `
-    <h1>Part 2 of 2: colour</h1>
-    <p>Well done, Part 1 is finished. Now you see ${NV} of these moments again, in a different order, in colour and only from above.
-    Remember: only an <span style="color:#1d5fb8;font-weight:600">all blue</span> film means bent enough (about 60° or more).
-    If you still see <span style="color:#1f7a3a;font-weight:600">green</span>, even half green and half blue, it is not yet.</p>
-    ${KEYS}
+    <h1>Part 2 of 2: black and white</h1>
+    <p>Well done, Part 1 is finished. Now you see ${N1} photos in black and white, in a different order, taken from different angles.
+    Without colour, judge from the shape of the finger: is the PIP joint bent to about 60° or more (bent enough), or not yet?</p>
     <p><button id="go">Start part 2</button></p>`;
-  document.getElementById("go").onclick = () => { order = spread(QUESTIONS.map((_, i) => i)); qi = 0; question(); };
+  document.getElementById("go").onclick = () => { order = spread([...Array(nNow()).keys()]); qi = 0; question(); };
 }
 
 function question() {
-  const grey = part === 1, qs = order.slice(qi, qi + PER), ids = qs.map(q => imgAt(q) + (grey ? VIEW[q] : "t"));
+  const grey = isBW(part), qs = order.slice(qi, qi + PER), ids = qs.map(q => imgAt(q) + (grey ? VIEW[q] : "t"));
   const pages = Math.ceil(nNow() / PER), pg = qi / PER + 1;
   window.scrollTo(0, 0); app.innerHTML = `
     <div class="bar"><h1>Part ${part}${grey ? " (black and white)" : " (colour)"}, page ${pg} of ${pages}</h1></div>
@@ -213,7 +212,7 @@ const LOOK = [["C", "The colour of the film"], ["S", "The shape of the finger"],
 function last() {
   window.scrollTo(0, 0); app.innerHTML = `
     <h1>Two last questions</h1>
-    <p><b>1. In Part 2 (colour), what did you mainly look at?</b></p>
+    <p><b>1. In Part 1 (colour), what did you mainly look at?</b></p>
     <div class="two" id="look" style="max-width:760px">${LOOK.map(([k, t]) => `<button class="opt" data-v="${k}">${t}</button>`).join("")}</div>
     <p style="margin-top:22px"><b>2. Which photos were the hardest to judge, and why?</b> <span class="muted">(optional, a sentence or two)</span></p>
     <textarea id="hard" rows="4" maxlength="600" style="font-family:inherit;font-size:16px"></textarea>
