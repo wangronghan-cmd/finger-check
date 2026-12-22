@@ -86,7 +86,9 @@ function answerCode() {
   for (const p of ["black and white", "colour"]) { const seen = new Set(); log.filter(x => x.part === p).forEach(x => { const k = Math.floor((x.shown_as - 1) / PER); if (!seen.has(k)) { seen.add(k); secs.push(Math.round(x.shown_ms / 100) / 10); } }); }
   // 7th field: Part 1 view per item in ALPHA order (T = from above, S = from the side)
   const views = [...Array(N1).keys()].map(i => VIEW[i].toUpperCase()).join("");  // in letter order A, B, C ...
-  return ["FC2", who.code.replace(/[;:]/g, "_"), BG.indexOf(who.background) + 1, parts[0], parts[1], secs.join(","), views].join(";");
+  // 8th field: what they mainly looked at in Part 2 (C = colour, S = shape, B = both, U = not sure); 9th: hardest photos, own words
+  const clean = t => (t || "").replace(/[;\r\n\t]+/g, " ").trim();
+  return ["FC2", who.code.replace(/[;:]/g, "_"), BG.indexOf(who.background) + 1, parts[0], parts[1], secs.join(","), views, who.look || "", clean(who.hard)].join(";");
 }
 
 const KEYS = `<div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 4px">
@@ -117,8 +119,8 @@ function start() {
     ${DEF}
     <figure style="margin:18px 0"><img src="${IMAGES["showcase"]}" alt="One bend of the finger from straight to bent: the film goes from green to blue" style="width:100%;max-width:1100px;display:block">
       <figcaption class="muted" style="margin-top:6px">One bend of the finger, from above (top row) and from the side (bottom row), with the PIP angle and the film colour.</figcaption></figure>
-    <p>You answer 4 photos per page: Part 1 (20 photos in black and white, 5 pages), then Part 2 (12 of these moments in colour, all from above, 3 pages).
-    It takes about 4 minutes. Please do it on a computer, with the window large.
+    <p>You answer 4 photos per page: Part 1 (20 photos in black and white, 5 pages), then Part 2 (12 of these moments in colour, all from above, 3 pages), then two short questions.
+    It takes about 5 minutes. Please do it on a computer, with the window large.
     The small grey balls on the hand are motion capture markers; please ignore them.</p>
     <p class="muted">Please take part only if you have read the information sheet and signed the consent form.</p>
         <label for="bg">Your background</label>
@@ -194,7 +196,7 @@ function question() {
   window.scrollTo(0, 0); app.innerHTML = `
     <div class="bar"><h1>Part ${part}${grey ? " (black and white)" : " (colour)"}, page ${pg} of ${pages}</h1></div>
     ${grid(ids, grey, false)}
-    <p class="end"><button id="next" disabled>${pg < pages ? "Next page" : part === 1 ? "Finish part 1" : "Finish"}</button></p>`;
+    <p class="end"><button id="next" disabled>${pg < pages ? "Next page" : part === 1 ? "Finish part 1" : "Next"}</button></p>`;
   const t0 = performance.now(), n = document.getElementById("next"); let A = {};
   bind(ids.length, (ans, all) => { A = ans; n.disabled = !all; });
   n.onclick = () => {
@@ -202,10 +204,24 @@ function question() {
     qs.forEach((q, i) => log.push({ observer: who.code, background: who.background, part: grey ? "black and white" : "colour",
       shown_as: qi + i + 1, question: q + 1, position: "", image_id: ids[i], answer: A[i], rt_ms_after_hide: "", shown_ms: ms, time: new Date().toISOString() }));
     save(); qi += qs.length;
-    if (qi < nNow()) question(); else if (part === 1) intro(2); else end();
+    if (qi < nNow()) question(); else if (part === 1) intro(2); else last();
   };
 }
 
+const LOOK = [["C", "The colour of the film"], ["S", "The shape of the finger"], ["B", "Both"], ["U", "Not sure"]];
+function last() {
+  window.scrollTo(0, 0); app.innerHTML = `
+    <h1>Two last questions</h1>
+    <p><b>1. In Part 2 (colour), what did you mainly look at?</b></p>
+    <div class="two" id="look" style="max-width:760px">${LOOK.map(([k, t]) => `<button class="opt" data-v="${k}">${t}</button>`).join("")}</div>
+    <p style="margin-top:22px"><b>2. Which photos were the hardest to judge, and why?</b> <span class="muted">(optional, a sentence or two)</span></p>
+    <textarea id="hard" rows="4" maxlength="600" style="font-family:inherit;font-size:16px"></textarea>
+    <p class="end"><button id="next" disabled>Finish</button></p>`;
+  const n = document.getElementById("next");
+  document.querySelectorAll("#look .opt").forEach(b => b.onclick = () => {
+    document.querySelectorAll("#look .opt").forEach(x => x.classList.remove("on")); b.classList.add("on"); who.look = b.dataset.v; n.disabled = false; });
+  n.onclick = () => { who.hard = document.getElementById("hard").value; save(); end(); };
+}
 function score(p) { return log.filter(x => x.part === p && (x.answer === "bent enough" ? "E" : "N") === keyAt(x.question - 1)).length; }
 const FORM = "https://docs.google.com/forms/d/e/1FAIpQLSfcblKhEudfwg2V0YeD6aOKivwyLl5jxQ6tkKs2i36DxdFJHQ/formResponse", FIELD = "entry.2061185127";
 function send(code) {
